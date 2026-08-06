@@ -1,0 +1,900 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// NextAuth Models
+
+model Account {
+  id                 String  @id @default(cuid())
+  userId             String
+  type               String
+  provider           String
+  providerAccountId  String
+  refresh_token      String?
+  access_token       String?
+  expires_at         Int?
+  token_type         String?
+  scope              String?
+  id_token           String?
+  session_state      String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  email         String?   @unique
+  emailVerified DateTime?
+  phone         String?   @unique
+  phoneVerified DateTime?
+  image         String?
+  password      String?
+  role          String    @default("WORKER")
+  
+  accounts      Account[]
+  sessions      Session[]
+  jobs          Job[]
+  applications  Application[]
+  workerProfile WorkerProfile?
+  infrastructureCheck InfrastructureCheck?
+  badges        WorkerBadge[]
+  assessmentAttempts AssessmentAttempt[]
+  
+  employerConversations Conversation[] @relation("EmployerConversations")
+  workerConversations   Conversation[] @relation("WorkerConversations")
+  messages              Message[]
+  
+  reviewsGiven          Review[] @relation("ReviewsGiven")
+  reviewsReceived       Review[] @relation("ReviewsReceived")
+  
+  hiresAsWorker         Hire[] @relation("HiresAsWorker")
+  hiresAsEmployer       Hire[] @relation("HiresAsEmployer")
+  reputation            WorkerReputation?
+  
+  employerTrials        TrialShift[] @relation("EmployerTrials")
+  workerTrials          TrialShift[] @relation("WorkerTrials")
+  notifications         Notification[]
+  
+  disputesFiled         Dispute[] @relation("DisputesFiled")
+  disputesAgainst       Dispute[] @relation("DisputesAgainst")
+  disputesResolved      Dispute[] @relation("DisputesResolved")
+  disputeMessages       DisputeMessage[] @relation("DisputeMessages")
+  
+  interviewsProposed    Interview[] @relation("InterviewsProposed")
+  
+  approvedTrials        TrialShift[] @relation("ApprovedTrials")
+  
+  workerMatches         MatchScore[] @relation("WorkerMatches")
+  
+  // Phase 8: Employer Team Members
+  ownedAgencies         Agency[]
+  agencyMemberships     AgencyMember[]
+  invitations           Invitation[]
+  
+  reportsSubmitted      Report[] @relation("ReportsSubmitted")
+  adminAuditLogs        AuditLog[] @relation("AdminAuditLogs")
+  
+  // Phase 12: Staff Referrals
+  trackingCode          String?   @unique
+  referredByStaffId     String?
+  referredBy            User?     @relation("UserReferrals", fields: [referredByStaffId], references: [id])
+  referrals             User[]    @relation("UserReferrals")
+  referralClicks        ReferralClick[] @relation("StaffClicks")
+  
+  applicationStatusLogs ApplicationStatusLog[]
+  savedJobs             SavedJob[]
+  careerMilestones      CareerMilestone[]
+
+  status        String    @default("ACTIVE") // ACTIVE, SUSPENDED
+
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+}
+
+model Agency {
+  id                 String   @id @default(cuid())
+  ownerId            String
+  name               String
+  website            String?
+  description        String?
+  verificationStatus String   @default("NOT_STARTED") // NOT_STARTED, PENDING, VERIFIED, REJECTED
+  
+  owner              User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  members            AgencyMember[]
+  jobs               Job[]
+  invitations        Invitation[]
+  hires              Hire[]
+  reputation         AgencyReputation?
+  trialShifts        TrialShift[]
+  subscription       Subscription?
+  featuredJobs       FeaturedJob[]
+  
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+}
+
+model AgencyMember {
+  id        String   @id @default(cuid())
+  userId    String
+  agencyId  String
+  role      String   // OWNER, ADMIN, RECRUITER, HIRING_MANAGER, VIEWER
+  status    String   @default("PENDING") // PENDING, ACTIVE, REMOVED
+  
+  invitedAt DateTime @default(now())
+  acceptedAt DateTime?
+  
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  agency    Agency   @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+  
+  createdAt DateTime @default(now())
+  
+  @@unique([userId, agencyId])
+}
+
+model Invitation {
+  id        String   @id @default(cuid())
+  agencyId  String
+  workerId  String
+  jobId     String?
+  message   String?
+  status    String   @default("SENT") // SENT, ACCEPTED, DECLINED
+  
+  agency    Agency   @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+  worker    User     @relation(fields: [workerId], references: [id], onDelete: Cascade)
+  job       Job?     @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  
+  createdAt DateTime @default(now())
+  
+  @@unique([agencyId, workerId, jobId])
+}
+
+model VerificationToken {
+  id         String    @id @default(cuid())
+  userId     String?
+  identifier String    // Can store email or phone
+  token      String    @unique
+  type       String    @default("EMAIL_VERIFICATION") // EMAIL_VERIFICATION, PASSWORD_RESET
+  expiresAt  DateTime
+  usedAt     DateTime?
+
+  @@unique([identifier, token])
+}
+
+// Phase 2 Models
+
+model Job {
+  id             String        @id @default(cuid())
+  title          String
+  description    String
+  salary         String // keep for legacy/display
+  salaryMin      Int?
+  salaryMax      Int?
+  role           String
+  timezone       String
+  employmentType String
+  experienceLevel String?
+  language       String?
+  region         String?
+  shift          String?
+  skills         String?
+  employerId     String
+  agencyId       String?
+  employer       User          @relation(fields: [employerId], references: [id], onDelete: Cascade)
+  agency         Agency?       @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+  applications   Application[]
+  invitations    Invitation[]
+  conversations  Conversation[]
+  savedBy        SavedJob[]
+  matches        MatchScore[] @relation("JobMatches")
+  featuredJob    FeaturedJob?
+  
+  status         String        @default("PUBLISHED") // PUBLISHED, CLOSED, DRAFT
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  @@index([status])
+  @@index([role])
+  @@index([experienceLevel])
+  @@index([timezone])
+  @@index([employmentType])
+}
+
+model SavedJob {
+  id        String   @id @default(cuid())
+  workerId  String
+  jobId     String
+  
+  worker    User     @relation(fields: [workerId], references: [id], onDelete: Cascade)
+  job       Job      @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  
+  savedAt   DateTime @default(now())
+  
+  @@unique([workerId, jobId])
+}
+
+model Application {
+  id             String        @id @default(cuid())
+  jobId          String
+  job            Job           @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  workerId       String
+  worker         User          @relation(fields: [workerId], references: [id], onDelete: Cascade)
+  
+  status         String        @default("APPLIED") // APPLIED, UNDER_REVIEW, ASSESSMENT, INTERVIEW, TRIAL_SHIFT, OFFER, HIRED, REJECTED, WITHDRAWN
+  coverLetter    String?
+  hire           Hire?
+  
+  statusLogs     ApplicationStatusLog[]
+  interviews     Interview[]
+  trialShifts    TrialShift[]
+  
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  @@unique([jobId, workerId])
+}
+
+model ApplicationStatusLog {
+  id             String      @id @default(cuid())
+  applicationId  String
+  fromStatus     String
+  toStatus       String
+  changedById    String
+  
+  application    Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  changedBy      User        @relation(fields: [changedById], references: [id])
+  
+  createdAt      DateTime    @default(now())
+}
+
+// Phase 3 Models
+
+model WorkerProfile {
+  id              String   @id @default(cuid())
+  userId          String   @unique
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  photoUrl        String?
+  videoIntroUrl   String?
+  bio             String?
+  timezone        String?
+  availability    String?
+  expectedSalaryMin Int?
+  expectedSalaryMax Int?
+  careerLevel     String?
+  portfolioLinks  String?
+  
+  // Infrastructure moved to InfrastructureCheck model
+  
+  skills          WorkerSkill[]
+  languages       WorkerLanguage[]
+  employmentHistory EmploymentHistory[]
+  
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+model WorkerSkill {
+  id          String   @id @default(cuid())
+  workerId    String
+  worker      WorkerProfile @relation(fields: [workerId], references: [id], onDelete: Cascade)
+  skillName   String
+
+  createdAt   DateTime @default(now())
+
+  @@unique([workerId, skillName])
+}
+
+model WorkerLanguage {
+  id          String   @id @default(cuid())
+  workerId    String
+  worker      WorkerProfile @relation(fields: [workerId], references: [id], onDelete: Cascade)
+  language    String
+  proficiency String
+
+  createdAt   DateTime @default(now())
+
+  @@unique([workerId, language])
+}
+
+model EmploymentHistory {
+  id          String   @id @default(cuid())
+  workerId    String
+  worker      WorkerProfile @relation(fields: [workerId], references: [id], onDelete: Cascade)
+  companyName String
+  roleTitle   String
+  startDate   DateTime
+  endDate     DateTime?
+  description String?
+
+  createdAt   DateTime @default(now())
+}
+
+model Conversation {
+  id            String    @id @default(cuid())
+  employerId    String
+  workerId      String
+  jobId         String?
+  
+  employer      User      @relation("EmployerConversations", fields: [employerId], references: [id])
+  worker        User      @relation("WorkerConversations", fields: [workerId], references: [id])
+  job           Job?      @relation(fields: [jobId], references: [id])
+  messages      Message[]
+  
+  lastMessageAt DateTime  @default(now())
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  
+  @@unique([employerId, workerId, jobId])
+}
+
+model Message {
+  id             String       @id @default(cuid())
+  conversationId String
+  senderId       String
+  
+  content        String
+  attachmentUrl  String?
+  attachmentType String?
+  
+  read           Boolean      @default(false)
+  readAt         DateTime?
+  
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender         User         @relation(fields: [senderId], references: [id])
+  
+  createdAt      DateTime     @default(now())
+}
+
+// Phase 4 Models
+
+model Verification {
+  id          String    @id @default(cuid())
+  subjectType String    // WORKER, AGENCY
+  subjectId   String    // ID of User or Agency
+  
+  status      String    @default("NOT_STARTED") // NOT_STARTED, PENDING, VERIFIED, FAILED, MANUAL_REVIEW, EXPIRED
+  documentUrl String?
+  notes       String?
+  providerRef String?   // External provider reference ID
+  
+  submittedAt DateTime?
+  resolvedAt  DateTime?
+  expiresAt   DateTime?
+  
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([subjectType, subjectId])
+  @@index([status])
+}
+
+model WorkerBadge {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  topic       String   // e.g. English, Customer Support, Sales
+  score       Int      // 0-100
+  badge       String   // BRONZE, SILVER, GOLD, PLATINUM
+  
+  createdAt   DateTime @default(now())
+  
+  @@unique([userId, topic])
+}
+
+model Assessment {
+  id          String   @id @default(cuid())
+  category    String   // e.g. English, Grammar, CustomerSupport, Sales
+  title       String
+  description String
+  isActive    Boolean  @default(true)
+  
+  questions   Question[]
+  attempts    AssessmentAttempt[]
+  
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Question {
+  id             String   @id @default(cuid())
+  assessmentId   String
+  assessment     Assessment @relation(fields: [assessmentId], references: [id], onDelete: Cascade)
+  
+  questionText   String
+  type           String   // MULTIPLE_CHOICE, SHORT_ANSWER
+  options        String?  // JSON string
+  correctAnswer  String?  // Only for MULTIPLE_CHOICE
+  
+  createdAt      DateTime @default(now())
+  
+  answers        AttemptAnswer[]
+}
+
+model AssessmentAttempt {
+  id           String   @id @default(cuid())
+  workerId     String
+  worker       User     @relation(fields: [workerId], references: [id], onDelete: Cascade)
+  
+  assessmentId String
+  assessment   Assessment @relation(fields: [assessmentId], references: [id], onDelete: Cascade)
+  
+  status       String   @default("IN_PROGRESS") // IN_PROGRESS, SUBMITTED, UNDER_REVIEW, GRADED
+  startedAt    DateTime @default(now())
+  submittedAt  DateTime?
+  
+  score        Int?
+  badgeAwarded String?
+  
+  gradedBy     String?
+  gradedAt     DateTime?
+  
+  answers      AttemptAnswer[]
+}
+
+model AttemptAnswer {
+  id           String   @id @default(cuid())
+  attemptId    String
+  attempt      AssessmentAttempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  
+  questionId   String
+  question     Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  
+  answerText   String
+  isCorrect    Boolean? // Populated automatically for MultipleChoice, manually for ShortAnswer
+  
+  @@unique([attemptId, questionId])
+}
+
+model Hire {
+  id            String   @id @default(cuid())
+  applicationId String   @unique
+  workerId      String
+  employerId    String
+  agencyId      String?
+  
+  status        String   @default("ACTIVE") // ACTIVE, COMPLETED, TERMINATED
+  startedAt     DateTime @default(now())
+  endedAt       DateTime?
+  
+  application   Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  worker        User        @relation("HiresAsWorker", fields: [workerId], references: [id], onDelete: Cascade)
+  employer      User        @relation("HiresAsEmployer", fields: [employerId], references: [id], onDelete: Cascade)
+  agency        Agency?     @relation(fields: [agencyId], references: [id], onDelete: SetNull)
+  
+  reviews       Review[]
+  disputes      Dispute[]
+}
+
+model Review {
+  id          String   @id @default(cuid())
+  hireId      String
+  direction   String   // WORKER_TO_EMPLOYER, EMPLOYER_TO_WORKER
+  authorId    String
+  rating      Int      // 1-5
+  comment     String?
+  
+  hire        Hire     @relation(fields: [hireId], references: [id], onDelete: Cascade)
+  author      User     @relation("ReviewsGiven", fields: [authorId], references: [id], onDelete: Cascade)
+  
+  // To keep relation backwards compatibility with legacy fields, or we can map reviewee explicitly
+  revieweeId  String
+  reviewee    User     @relation("ReviewsReceived", fields: [revieweeId], references: [id], onDelete: Cascade)
+  
+  createdAt   DateTime @default(now())
+  
+  @@unique([hireId, direction])
+}
+
+model WorkerReputation {
+  id                      String   @id @default(cuid())
+  workerId                String   @unique
+  worker                  User     @relation(fields: [workerId], references: [id], onDelete: Cascade)
+  
+  completedJobs           Int      @default(0)
+  avgRating               Float    @default(0)
+  attendanceRate          Float    @default(100)
+  reliabilityScore        Float    @default(100)
+  careerLevel             String   @default("NEW")
+  noShows                 Int      @default(0)
+  avgAssessmentScore      Float    @default(0)
+  verifiedEmploymentCount Int      @default(0)
+  
+  lastCalculatedAt        DateTime @default(now())
+}
+
+// Phase 5 Models
+
+model TrialShift {
+  id              String   @id @default(cuid())
+  applicationId   String
+  application     Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  workerId        String
+  worker          User     @relation("WorkerTrials", fields: [workerId], references: [id])
+  employerId      String
+  employer        User     @relation("EmployerTrials", fields: [employerId], references: [id])
+  agencyId        String?
+  agency          Agency?  @relation(fields: [agencyId], references: [id], onDelete: SetNull)
+  
+  status          String   @default("PROPOSED") // PROPOSED, ACCEPTED, DECLINED, CHECKED_IN, CHECKED_OUT, APPROVED, REJECTED
+  scheduledStart  DateTime
+  scheduledEnd    DateTime
+  checkInAt       DateTime?
+  checkOutAt      DateTime?
+  paymentAmount   Float?
+  paymentStatus   String   @default("NOT_APPLICABLE") // NOT_APPLICABLE, PENDING, PAID, FAILED
+  approvedById    String?
+  approvedBy      User?    @relation("ApprovedTrials", fields: [approvedById], references: [id])
+  approvedAt      DateTime?
+  notes           String?
+  
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+model FeatureFlag {
+  id          String   @id @default(cuid())
+  key         String   @unique // e.g., "PRE_LAUNCH_MODE"
+  enabled     Boolean  @default(false)
+  description String?
+  updatedBy   String?
+  updatedAt   DateTime @updatedAt
+}
+
+model Lead {
+  id          String   @id @default(cuid())
+  type        String   // WORKER, EMPLOYER
+  
+  // Shared
+  name        String
+  email       String
+  
+  // Worker fields
+  whatsapp    String?
+  country     String?
+  role        String?
+  experience  String?
+  
+  // Employer fields
+  agencyName  String?
+  website     String?
+  hiringNeeds String?
+  teamSize    String?
+  
+  createdAt   DateTime @default(now())
+}
+
+// Phase 6 Models
+
+model Notification {
+  id        String    @id @default(cuid())
+  userId    String
+  type      String    @default("General") // Application, Interview, Message, Review, Hire, Verification, Assessment, Offer
+  title     String
+  body      String
+  linkUrl   String?
+  readAt    DateTime?
+  
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  createdAt DateTime  @default(now())
+
+  @@index([userId, readAt])
+}
+
+// Pre-launch Models
+
+model EarlyAccessWorker {
+  id                  String   @id @default(cuid())
+  name                String
+  email               String   @unique
+  whatsappNumber      String?
+  country             String?
+  desiredRole         String?
+  previousExperience  String?
+  timezone            String?
+  availability        String?
+  expectedSalary      String?
+  consentGiven        Boolean  @default(true)
+  
+  createdAt           DateTime @default(now())
+}
+
+model EarlyAccessEmployer {
+  id                  String   @id @default(cuid())
+  fullName            String
+  workEmail           String   @unique
+  agencyName          String
+  website             String?
+  teamSize            String?
+  rolesBeingHired     String?
+  expectedHires       String?
+  whatsappNumber      String?
+  
+  createdAt           DateTime @default(now())
+}
+
+// Phase 9 Models (Admin Expansion)
+
+model Report {
+  id           String   @id @default(cuid())
+  reporterId   String
+  reportedType String   // USER, JOB, MESSAGE
+  reportedId   String
+  reason       String
+  description  String
+  status       String   @default("OPEN") // OPEN, REVIEWING, RESOLVED, DISMISSED
+  
+  resolvedAt   DateTime?
+  resolvedBy   String?
+  
+  reporter     User     @relation("ReportsSubmitted", fields: [reporterId], references: [id])
+  // We remove the strict foreign key on reportedId because it could be a User, Job, or Message.
+  // Instead we rely on the application to resolve reportedId based on reportedType.
+  
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model AuditLog {
+  id          String   @id @default(cuid())
+  adminId     String
+  admin       User     @relation("AdminAuditLogs", fields: [adminId], references: [id])
+  
+  action      String   // e.g. SUSPEND_USER, DELETE_JOB, APPROVE_VERIFICATION
+  targetType  String   // e.g. USER, JOB, REPORT
+  targetId    String   // The ID of the thing being affected
+  metadata    String?  // JSON string of changes
+  
+  createdAt   DateTime @default(now())
+}
+
+model Dispute {
+  id           String   @id @default(cuid())
+  hireId       String?
+  filedById    String
+  againstId    String
+  category     String   // PAYMENT, CONDUCT, NOSHOW, QUALITY, OTHER
+  description  String
+  status       String   @default("OPEN") // OPEN, UNDER_REVIEW, RESOLVED, DISMISSED
+  resolution   String?
+  
+  resolvedAt   DateTime?
+  resolvedById String?
+  
+  filedBy      User     @relation("DisputesFiled", fields: [filedById], references: [id])
+  against      User     @relation("DisputesAgainst", fields: [againstId], references: [id])
+  resolvedBy   User?    @relation("DisputesResolved", fields: [resolvedById], references: [id])
+  hire         Hire?    @relation(fields: [hireId], references: [id])
+  
+  messages     DisputeMessage[]
+  
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model DisputeMessage {
+  id           String   @id @default(cuid())
+  disputeId    String
+  authorId     String
+  content      String
+  
+  dispute      Dispute  @relation(fields: [disputeId], references: [id], onDelete: Cascade)
+  author       User     @relation("DisputeMessages", fields: [authorId], references: [id])
+  
+  createdAt    DateTime @default(now())
+}
+
+// Phase 17 Models (Interview Scheduling)
+
+model Interview {
+  id              String   @id @default(cuid())
+  applicationId   String
+  application     Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  
+  status          String   @default("PROPOSED") // PROPOSED, CONFIRMED, RESCHEDULED, COMPLETED, CANCELLED, NOSHOW
+  method          String   // VIDEO_CALL, PHONE, IN_PERSON
+  locationOrLink  String?
+  durationMinutes Int
+  
+  proposedById    String
+  proposedBy      User     @relation("InterviewsProposed", fields: [proposedById], references: [id])
+  
+  scheduledAt     DateTime?
+  remindersSent   Int      @default(0) // 0 = none, 1 = 24h, 2 = 1h
+  
+  slotOptions     InterviewSlotOption[]
+  
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+model InterviewSlotOption {
+  id            String   @id @default(cuid())
+  interviewId   String
+  interview     Interview @relation(fields: [interviewId], references: [id], onDelete: Cascade)
+  
+  proposedTime  DateTime
+  isSelected    Boolean  @default(false)
+}
+
+// Phase 12 Models (Referrals)
+
+
+model ReferralClick {
+  id            String   @id @default(cuid())
+  trackingCode  String
+  staffId       String
+  sessionId     String?
+  ipAddress     String?
+  country       String?
+  browser       String?
+  device        String?
+  os            String?
+  referer       String?
+  landingPage   String?
+  clickedAt     DateTime @default(now())
+
+  staff         User     @relation("StaffClicks", fields: [staffId], references: [id])
+  
+  @@index([trackingCode])
+  @@index([staffId])
+}
+
+// Phase 13 Models (Infrastructure)
+
+model InfrastructureCheck {
+  id                    String   @id @default(cuid())
+  workerId              String   @unique
+  worker                User     @relation(fields: [workerId], references: [id], onDelete: Cascade)
+  
+  pcSpecs               String
+  internetType          String   // e.g. Fiber, DSL, Mobile
+  internetSpeedMbps     Float?
+  ramGb                 Float
+  hasHeadset            Boolean
+  hasBackupInternet     Boolean
+  backupInternetDetails String?
+  hasBackupPower        Boolean
+  backupPowerDetails    String?
+  workspaceDescription  String
+  
+  lastUpdated           DateTime @default(now())
+}
+
+// Phase 15 Models (Agency Reputation & Score)
+
+model AgencyReputation {
+  id                        String   @id @default(cuid())
+  agencyId                  String   @unique
+  agency                    Agency   @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+  
+  identityScore             Int      @default(0) // 0-100
+  businessVerificationScore Int      @default(0) // 0-100
+  completedHiresCount       Int      @default(0)
+  paymentReliabilityScore   Int      @default(100) // 0-100
+  avgReviewRating           Float    @default(0)
+  disputeCount              Int      @default(0)
+  reportCount               Int      @default(0)
+  hiringHistoryScore        Int      @default(0) // 0-100
+  overallScore              Int      @default(0) // 0-100
+  
+  lastCalculatedAt          DateTime @default(now())
+}
+
+// Phase 19 Models (Matching Engine)
+
+model MatchScore {
+  id          String   @id @default(cuid())
+  workerId    String
+  jobId       String
+  score       Float
+  breakdown   Json
+  computedAt  DateTime @default(now())
+
+  worker      User     @relation("WorkerMatches", fields: [workerId], references: [id], onDelete: Cascade)
+  job         Job      @relation("JobMatches", fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@unique([workerId, jobId])
+  @@index([jobId, score(sort: Desc)])
+  @@index([workerId, score(sort: Desc)])
+}
+
+// Phase 20 Models (Subscriptions & Billing)
+
+model Plan {
+  id              String         @id @default(cuid())
+  name            String
+  priceMonthly    Float
+  features        Json
+  stripePriceId   String         @unique
+
+  subscriptions   Subscription[]
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+}
+
+model Subscription {
+  id                   String   @id @default(cuid())
+  agencyId             String   @unique
+  planId               String
+  status               String   // Active, PastDue, Canceled, Trialing
+  stripeCustomerId     String
+  stripeSubscriptionId String   @unique
+  currentPeriodEnd     DateTime
+
+  agency               Agency   @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+  plan                 Plan     @relation(fields: [planId], references: [id], onDelete: Restrict)
+
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+}
+
+model StripeEvent {
+  id            String   @id @default(cuid())
+  stripeEventId String   @unique
+  createdAt     DateTime @default(now())
+}
+
+// Phase 21 Models (Analytics & Career Progression)
+
+model CareerMilestone {
+  id          String   @id @default(cuid())
+  workerId    String
+  type        String   // LeveledUp, CompletedNJobs, BadgeEarned
+  description String
+  achievedAt  DateTime @default(now())
+
+  worker      User     @relation(fields: [workerId], references: [id], onDelete: Cascade)
+}
+
+model AnalyticsSnapshot {
+  id                String   @id @default(cuid())
+  date              DateTime @unique
+  totalUsers        Int
+  totalJobs         Int
+  totalApplications Int
+  totalHires        Int
+  activeAgencies    Int
+
+  createdAt         DateTime @default(now())
+}
+
+// Phase 22 Models (Featured Jobs)
+
+model FeaturedJob {
+  id                    String   @id @default(cuid())
+  jobId                 String   @unique
+  agencyId              String
+  tier                  String   @default("STANDARD") // STANDARD, PREMIUM
+  
+  startAt               DateTime?
+  endAt                 DateTime?
+  
+  paymentAmount         Float
+  paymentStatus         String   @default("PENDING") // PENDING, PAID, FAILED
+  stripePaymentIntentId String?  @unique
+  
+  active                Boolean  @default(false)
+  
+  createdAt             DateTime @default(now())
+  
+  job                   Job      @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  agency                Agency   @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+}

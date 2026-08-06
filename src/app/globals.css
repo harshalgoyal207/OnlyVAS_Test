@@ -1,0 +1,102 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    /* Pristine Light Mode */
+    --background: 210 40% 98%; /* #F8FAFC */
+    --foreground: 222 66% 12%; /* #0A1931 (Deep Navy) */
+    
+    --card: 0 0% 100%; /* Pure White */
+    --card-foreground: 222 66% 12%;
+    
+    --popover: 0 0% 100%;
+    --popover-foreground: 222 66% 12%;
+    
+    --primary: 193 100% 49%; /* #00C3F9 (Brand Cyan) */
+    --primary-foreground: 0 0% 100%;
+    
+    --secondary: 222 66% 12%; /* Deep Navy */
+    --secondary-foreground: 0 0% 100%;
+    
+    --muted: 210 40% 96.1%;
+    --muted-foreground: 215.4 16.3% 46.9%;
+    
+    --accent: 193 100% 95%; /* Light Cyan background */
+    --accent-foreground: 193 100% 40%;
+    
+    --destructive: 0 84.2% 60.2%;
+    --destructive-foreground: 210 40% 98%;
+    
+    --border: 214.3 31.8% 91.4%;
+    --input: 214.3 31.8% 91.4%;
+    --ring: 193 100% 49%;
+    
+    --radius: 1.5rem;
+  }
+
+  /* We are forcing light mode everywhere per user manifesto */
+  .dark {
+    --background: 210 40% 98%;
+    --foreground: 222 66% 12%;
+    --card: 0 0% 100%;
+    --card-foreground: 222 66% 12%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 222 66% 12%;
+    --primary: 193 100% 49%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 222 66% 12%;
+    --secondary-foreground: 0 0% 100%;
+    --muted: 210 40% 96.1%;
+    --muted-foreground: 215.4 16.3% 46.9%;
+    --accent: 193 100% 95%;
+    --accent-foreground: 193 100% 40%;
+    --destructive: 0 84.2% 60.2%;
+    --destructive-foreground: 210 40% 98%;
+    --border: 214.3 31.8% 91.4%;
+    --input: 214.3 31.8% 91.4%;
+    --ring: 193 100% 49%;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-foreground antialiased selection:bg-brand-cyan/20 selection:text-brand-navy;
+    font-feature-settings: "rlig" 1, "calt" 1;
+  }
+}
+
+/* Premium Light Mode Utilities */
+.glass-panel {
+  @apply bg-white/70 border border-white backdrop-blur-2xl shadow-premium;
+}
+
+.text-gradient {
+  background: linear-gradient(135deg, #0A1931 0%, #334155 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.bg-grid {
+  background-size: 50px 50px;
+  background-image: 
+    linear-gradient(to right, rgba(10, 25, 49, 0.03) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(10, 25, 49, 0.03) 1px, transparent 1px);
+  mask-image: radial-gradient(ellipse at center, black 40%, transparent 80%);
+}
+
+.mesh-bg {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-image: 
+    radial-gradient(circle at 15% 50%, rgba(0, 195, 249, 0.08) 0%, transparent 50%),
+    radial-gradient(circle at 85% 30%, rgba(0, 195, 249, 0.05) 0%, transparent 50%);
+  filter: blur(60px);
+}
