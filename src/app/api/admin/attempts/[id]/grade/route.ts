@@ -15,14 +15,15 @@ const gradeSchema = z.object({
   )
 });
 
-export async function PATCH(req: NextRequest, { params }: { params: { id: string } }) {
+export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const session = await auth();
     if (!session?.user?.id || session.user.role !== "ADMIN") {
       return NextResponse.json({ error: "Forbidden: Admin access required" }, { status: 403 });
     }
 
-    const attemptId = params.id;
+    const resolvedParams = await params;
+    const attemptId = resolvedParams.id;
     const body = await req.json();
     const result = gradeSchema.safeParse(body);
 
