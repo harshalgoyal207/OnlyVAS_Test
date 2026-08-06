@@ -59,6 +59,8 @@ export async function registerUser(formData: FormData) {
         password: hashedPassword,
         role: validatedData.role,
         referredByStaffId,
+        // TEMP: Auto-verify email so users can register without OTP
+        emailVerified: new Date(),
       }
     });
 
@@ -72,26 +74,8 @@ export async function registerUser(formData: FormData) {
       }).catch(err => console.error("Failed to push to Google Sheet:", err));
     }
 
-    // Generate 6-digit Verification OTP
-    const token = Math.floor(100000 + Math.random() * 900000).toString();
-    const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000); // 24 hours
-
-    // Store in VerificationToken
-    await db.verificationToken.create({
-      data: {
-        userId: newUser.id,
-        identifier: validatedData.email,
-        token: token,
-        type: "EMAIL_VERIFICATION",
-        expiresAt,
-      }
-    });
-
-    // Send the email (mocked if resend not fully configured, but prompt wants real email)
-    const { sendVerificationEmail } = await import("@/lib/email");
-    await sendVerificationEmail(validatedData.email, token);
-
-    return { success: true, requiresVerification: true };
+    // TEMP: OTP verification disabled - users are auto-verified on signup
+    return { success: true, requiresVerification: false };
   } catch (error) {
     if (error instanceof z.ZodError) {
       return { success: false, error: error.errors[0].message };
