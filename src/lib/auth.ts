@@ -115,3 +115,8 @@ export const authConfig: NextAuthConfig = {
 };
 
 export const { handlers, auth, signIn, signOut } = NextAuth(authConfig);
+
+export async function getUser() {
+  const session = await auth();
+  return session?.user;
+}
